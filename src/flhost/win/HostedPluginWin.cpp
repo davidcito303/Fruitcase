@@ -1123,6 +1123,8 @@ public:
     bool openEditor (void* parent) override
     {
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent));
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1)); // as Fruit2Live does, for the window's piano
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetFocus, 0, 1));
         editorOpen = plug->EditorHandle != nullptr;
         if (editorOpen) ShowWindow ((HWND) plug->EditorHandle, SW_SHOW);
         return editorOpen;
