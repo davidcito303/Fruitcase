@@ -81,13 +81,29 @@ bool isPluginBinary (const fs::path& p, const std::string& folderName)
 #endif
     const auto stem = lower (p.stem().string());
     const auto want = lower (folderName);
-    return stem == want || stem == want + "_x64" || stem == want + "_arm64";
+    // Exact match or standard suffixes (official installs).
+    if (stem == want || stem == want + "_x64" || stem == want + "_arm64") return true;
+    // Relaxed: accept any DLL whose name starts with the folder name (source builds may
+    // produce names like "Sytrus_debug", "Harmor_dev", "FPC_x64_d").
+    if (stem.rfind (want, 0) == 0) return true;
+    return false;
 }
 } // namespace
 
 std::optional<fs::path> findFlInstall()
 {
 #if defined(_WIN32)
+    // Manual override: set FRUITCASE_FL_PATH to the FL folder for non-standard installs
+    // (source builds, portable installs, custom locations). The folder only needs to contain
+    // the Plugins/Fruity tree; FL64.exe and the registry entry are not required.
+    char envBuf[MAX_PATH * 2] {};
+    if (GetEnvironmentVariableA ("FRUITCASE_FL_PATH", envBuf, sizeof envBuf) > 0)
+    {
+        fs::path p (envBuf);
+        std::error_code ec;
+        if (fs::is_directory (p, ec)) return p;
+    }
+
     if (auto p = registryInstallPath()) return p;
 
     // Fallback: newest "FL Studio*" folder under Program Files\Image-Line.
@@ -98,6 +114,17 @@ std::optional<fs::path> findFlInstall()
         for (const auto& e : fs::directory_iterator (base, ec))
             if (e.is_directory() && e.path().filename().string().rfind ("FL Studio", 0) == 0
                 && fs::exists (e.path() / "Plugins" / "Fruity"))
+                candidates.push_back (e.path());
+    }
+    if (! candidates.empty())
+        return *std::max_element (candidates.begin(), candidates.end());
+
+    // Last resort: scan common developer/build locations.
+    for (const char* base : { "C:\\Program Files\\Image-Line", "C:\\Program Files (x86)\\Image-Line" })
+    {
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator (base, ec))
+            if (e.is_directory() && fs::exists (e.path() / "Plugins", ec))
                 candidates.push_back (e.path());
     }
     if (! candidates.empty())
@@ -113,6 +140,7 @@ std::vector<FlPluginEntry> scanPlugins (const fs::path& flInstall)
     {
         const auto dir = flInstall / "Plugins" / "Fruity" / sub;
         std::error_code ec;
+        if (! fs::is_directory (dir, ec)) continue; // skip quietly if the category folder doesn't exist
         for (const auto& folder : fs::directory_iterator (dir, ec))
         {
             if (! folder.is_directory()) continue;
@@ -132,6 +160,42 @@ std::vector<FlPluginEntry> scanPlugins (const fs::path& flInstall)
             }
         }
     }
+
+    // Relaxed scan: if the standard structure found nothing, try a flat Plugins directory
+    // (source builds may place DLLs directly under Plugins/).
+    if (out.empty())
+    {
+        const auto pluginsDir = flInstall / "Plugins";
+        std::error_code ec;
+        if (fs::is_directory (pluginsDir, ec))
+        {
+            for (auto it = fs::recursive_directory_iterator (pluginsDir, fs::directory_options::skip_permission_denied, ec);
+                 it != fs::recursive_directory_iterator(); it.increment (ec))
+            {
+                if (ec) break;
+                if (! it->is_regular_file()) continue;
+                const auto ext = lower (it->path().extension().string());
+                if (ext != ".dll") continue;
+                FlPluginEntry e;
+                e.id = it->path().stem().string();
+                for (const char* suffix : { "_x64", "_arm64", "_debug", "_d" })
+                {
+                    const std::string sfx (suffix);
+                    if (e.id.size() > sfx.size() && lower (e.id.substr (e.id.size() - sfx.size())) == sfx)
+                    {
+                        e.id.resize (e.id.size() - sfx.size());
+                        break;
+                    }
+                }
+                e.dll = it->path();
+                e.relPath = fs::relative (it->path(), flInstall).generic_string();
+                e.generator = true; // assume generator when structure is unknown
+                applyHiddenList (e);
+                out.push_back (std::move (e));
+            }
+        }
+    }
+
     std::sort (out.begin(), out.end(), [] (auto& a, auto& b) { return lower (a.id) < lower (b.id); });
     return out;
 }
@@ -285,13 +349,13 @@ std::string flVersionString (const fs::path& flInstall)
     const auto exe = flInstall / "FL64.exe";
     DWORD dummy = 0;
     const DWORD size = GetFileVersionInfoSizeW (exe.c_str(), &dummy);
-    if (size == 0) return {};
+    if (size == 0) return "21.1.0.0"; // default for source builds without FL64.exe
     std::vector<std::uint8_t> buf (size);
     VS_FIXEDFILEINFO* ffi = nullptr;
     UINT len = 0;
     if (! GetFileVersionInfoW (exe.c_str(), 0, size, buf.data())
         || ! VerQueryValueW (buf.data(), L"\\", (void**) &ffi, &len) || ffi == nullptr)
-        return {};
+        return "21.1.0.0";
     return std::to_string (HIWORD (ffi->dwFileVersionMS)) + "." + std::to_string (LOWORD (ffi->dwFileVersionMS)) + "."
          + std::to_string (HIWORD (ffi->dwFileVersionLS)) + "." + std::to_string (LOWORD (ffi->dwFileVersionLS));
 #else
