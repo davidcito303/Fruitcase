@@ -21,7 +21,7 @@ patches or fakes a plugin's licence checks.
 
 ## What's new in this version
 * **Transistor Bass** sounds and follows the song as in Fruit2Live.
-* **The piano in the plugin's window plays**, in Sytrus and any other FL plugin that has one.
+* **The piano in the plugin's window plays**, in Harmor, Transistor Bass and any other FL plugin that has one.
 * **Only the automation you use**: Ableton no longer lists 64 empty slots. A knob appears, with its name, once you move it.
 * **Edit while it plays**: when a plugin asks for a very short pause, the audio waits for it, for up to 2 ms.
 * **Your own presets**: **Save** keeps them in FL's preset folder for that plugin (already in Fruitcase 0.1.2).
@@ -51,7 +51,8 @@ for updates.
   shows a message and keeps the settings unchanged.
 
 ## Status (2026-12-23)
-Beta. This version's improvements pass the automatic tests, but haven't been tried with FL's own plugins in a DAW yet.
+Beta. The improvements in 0.1.3 pass the automatic tests. In Ableton Live, the piano in the window of Harmor and
+Transistor Bass plays, and Transistor Bass's cutoff works as it should. Other plugins' pianos haven't been checked yet.
 
 Fruitcase v0.1.2 was tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
 knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 of FL Studio 2026's 141 plugins load.
