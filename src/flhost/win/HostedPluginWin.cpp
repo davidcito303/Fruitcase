@@ -56,13 +56,13 @@ int fileVersionAsHostVersion (const fs::path& exe)
     // FL encodes 1.2.3 as 01002003.
     DWORD dummy = 0;
     const DWORD size = GetFileVersionInfoSizeW (exe.c_str(), &dummy);
-    if (size == 0) return 0;
+    if (size == 0) return 21001000; // default: pretend FL 21.1.0 for source builds without FL64.exe
     std::vector<std::uint8_t> buf (size);
     VS_FIXEDFILEINFO* ffi = nullptr;
     UINT len = 0;
     if (! GetFileVersionInfoW (exe.c_str(), 0, size, buf.data())
         || ! VerQueryValueW (buf.data(), L"\\", (void**) &ffi, &len) || ffi == nullptr)
-        return 0;
+        return 21001000;
     return (int) (HIWORD (ffi->dwFileVersionMS) * 1000000 + LOWORD (ffi->dwFileVersionMS) * 1000
                   + HIWORD (ffi->dwFileVersionLS));
 }
