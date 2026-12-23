@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 davidcito303 (ported from Fruit2Live)
+// Copyright (C) 2026 David Álvarez (ported from Fruit2Live)
 // How Fruit2Live plays Transistor Bass. Only that plugin uses this; every other one keeps Fruitcase's own behaviour.
 #pragma once
 

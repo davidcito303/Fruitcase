@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 davidcito303 (ported from Fruit2Live)
+// Copyright (C) 2026 David Álvarez (ported from Fruit2Live)
 // Notes clicked on the piano inside an FL plugin's own window. The plugin reports them on the GUI thread and expects
 // the host to play them; this hands them to the audio thread without locks or allocations.
 #pragma once

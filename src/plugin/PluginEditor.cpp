@@ -87,8 +87,8 @@ void FruitcaseEditor::paint (juce::Graphics& g)
                           area.removeFromTop (60), juce::Justification::topLeft, 3);
         g.setColour (juce::Colours::white.withAlpha (0.45f));
         g.setFont (juce::FontOptions (12.0f));
-        g.drawFittedText (juce::String::fromUTF8 ("Fruitcase by MauriceVanMental. This version, with improvements from Fruit2Live, "
-                                                  "\xc2\xa9 2026 davidcito303."),
+        g.drawFittedText (juce::String::fromUTF8 ("Fruitcase by MauriceVanMental. Improvements from Fruit2Live "
+                                                  "\xc2\xa9 2026 David \xc3\x81lvarez."),
                           area.removeFromTop (32), juce::Justification::topLeft, 2);
     }
 }
@@ -238,8 +238,8 @@ void FruitcaseEditor::showMoreMenu()
 {
     enum { author = 1, website };
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Fruitcase " + processor.getUpdates().getCurrentVersion() + ", davidcito303's version");
-    menu.addItem (author, juce::String::fromUTF8 ("Improvements \xc2\xa9 2026 davidcito303"));
+    menu.addSectionHeader ("Fruitcase " + processor.getUpdates().getCurrentVersion());
+    menu.addItem (author, juce::String::fromUTF8 ("Improvements \xc2\xa9 2026 David \xc3\x81lvarez"));
     menu.addItem (website, "Original Fruitcase by MauriceVanMental");
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moreButton), [] (int result) {
         if (result == author) juce::URL ("https://github.com/davidcito303").launchInDefaultBrowser();

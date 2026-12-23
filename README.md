@@ -4,8 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/MauriceVanMental/Fruitcase?include_prereleases)](https://github.com/MauriceVanMental/Fruitcase/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-> **davidcito303's version (0.1.3).** A modified version of
-> [Fruitcase 0.1.2](https://github.com/MauriceVanMental/Fruitcase) by MauriceVanMental, changed on 2026-12-23.
+> **Fruitcase 0.1.3.** [Fruitcase 0.1.2](https://github.com/MauriceVanMental/Fruitcase) by MauriceVanMental,
+> modified on 2026-12-23 with improvements by David Álvarez.
 > See [what's new](#whats-new-in-this-version) and [who made what](#credits).
 
 Use the FL Studio plugins installed on your computer (Sytrus, Harmor, FLEX, the Fruity effects, …) in any
@@ -20,7 +20,7 @@ Fruitcase uses your own FL Studio installation. It ships no Image-Line files and
 patches or fakes a plugin's licence checks.
 
 ## What's new in this version
-* **Transistor Bass** sounds and follows the song as in Fruit2Live, davidcito303's own plugin.
+* **Transistor Bass** sounds and follows the song as in Fruit2Live.
 * **The piano in the plugin's window plays**, in Sytrus and any other FL plugin that has one.
 * **Only the automation you use**: Ableton no longer lists 64 empty slots. A knob appears, with its name, once you move it.
 * **Edit while it plays**: when a plugin asks for a very short pause, the audio waits for it, for up to 2 ms.
@@ -87,7 +87,7 @@ tools\build.cmd
 
 ## Credits
 * Fruitcase: © MauriceVanMental and its contributors.
-* The improvements in this version, and Fruit2Live, which they come from: © 2026 davidcito303.
+* The improvements in 0.1.3, and Fruit2Live, which they come from: © 2026 David Álvarez.
 
 ## License
 [AGPL-3.0](LICENSE), for all of it.

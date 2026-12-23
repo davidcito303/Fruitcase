@@ -6,7 +6,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ## [0.1.3] - 2026-12-23
-davidcito303's version of Fruitcase 0.1.2, with improvements from their own plugin, Fruit2Live.
+Fruitcase 0.1.2 with improvements by David Álvarez, from Fruit2Live.
 ### Added
 - The piano in an FL plugin's own window plays.
 - Only the automation you use: 128 slots instead of 64, so Ableton no longer lists the empty ones.
