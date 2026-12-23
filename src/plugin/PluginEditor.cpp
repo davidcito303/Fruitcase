@@ -56,7 +56,6 @@ FruitcaseEditor::FruitcaseEditor (FruitcaseProcessor& p) : AudioProcessorEditor 
 
     setSize (720, kBarHeight + 200);
     refresh();
-    processor.getUpdates().editorOpened();
     refreshUpdateButton();
     startTimer (50); // the FL editor can only be attached once we have a native window
 }
@@ -86,6 +85,11 @@ void FruitcaseEditor::paint (juce::Graphics& g)
         g.drawFittedText ("Pick a plugin above. Fruitcase uses the FL Studio plugins installed on this computer "
                           "and never changes how they handle licensing.",
                           area.removeFromTop (60), juce::Justification::topLeft, 3);
+        g.setColour (juce::Colours::white.withAlpha (0.45f));
+        g.setFont (juce::FontOptions (12.0f));
+        g.drawFittedText (juce::String::fromUTF8 ("Fruitcase by MauriceVanMental. This version, with improvements from Fruit2Live, "
+                                                  "\xc2\xa9 2026 davidcito303."),
+                          area.removeFromTop (32), juce::Justification::topLeft, 2);
     }
 }
 
@@ -229,30 +233,18 @@ void FruitcaseEditor::showUpdateMenu()
                         });
 }
 
+// No update check here: the official installer would replace this version, and its improvements with it.
 void FruitcaseEditor::showMoreMenu()
 {
-    auto& u = processor.getUpdates();
-    const bool automatic = u.isAutomatic();
-    enum { check = 1, toggle, website };
+    enum { author = 1, website };
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Fruitcase " + u.getCurrentVersion());
-    menu.addItem (check, "Check for updates now", u.getState() == update::UpdateChecker::State::idle);
-    menu.addItem (toggle, "Check for updates daily", true, automatic);
-    menu.addSeparator();
-    menu.addItem (website, "Fruitcase on GitHub");
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moreButton),
-                        [safe = juce::Component::SafePointer<FruitcaseEditor> (this), automatic] (int result) {
-                            if (safe == nullptr) return;
-                            auto& updates = safe->processor.getUpdates();
-                            if (result == check)
-                            {
-                                safe->askedForCheck = true;
-                                updates.checkNow();
-                                safe->showNotice ("Checking for updates...");
-                            }
-                            if (result == toggle) updates.setAutomatic (! automatic);
-                            if (result == website) juce::URL (update::releasesPageUrl()).launchInDefaultBrowser();
-                        });
+    menu.addSectionHeader ("Fruitcase " + processor.getUpdates().getCurrentVersion() + ", davidcito303's version");
+    menu.addItem (author, juce::String::fromUTF8 ("Improvements \xc2\xa9 2026 davidcito303"));
+    menu.addItem (website, "Original Fruitcase by MauriceVanMental");
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moreButton), [] (int result) {
+        if (result == author) juce::URL ("https://github.com/davidcito303").launchInDefaultBrowser();
+        if (result == website) juce::URL (update::releasesPageUrl()).launchInDefaultBrowser();
+    });
 }
 
 void FruitcaseEditor::showPresetMenu()

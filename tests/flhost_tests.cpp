@@ -3,8 +3,11 @@
 #include "flhost/FlInstall.h"
 #include "flhost/HostedPlugin.h"
 #include "flhost/PluginPianoNotes.h"
+#include "flhost/TransistorBass.h"
 
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 
 namespace fs = std::filesystem;
@@ -61,9 +64,30 @@ static void testPianoNotes()
     CHECK (count == 255);
 }
 
+// Transistor Bass gets what Fruit2Live gives it; no other plugin does.
+static void testTransistorBass()
+{
+    namespace tb = transistorbass;
+    CHECK (tb::matches ("Transistor Bass") && ! tb::matches ("Sytrus") && ! tb::matches ("Harmor") && ! tb::matches (""));
+    CHECK (tb::pitchCents (48) == 0.0f && tb::pitchCents (60) == 1200.0f);
+    CHECK (tb::songTime (0, 2.0, 120.0) == 2.0);
+    CHECK (tb::songTime (0x80000000, 2.0, 120.0) == 2.0); // GT_LocalTime is a flag, not a format
+    CHECK (tb::songTime (1, 2.0, 120.0) == 1000.0);
+    CHECK (tb::songTime (4, 2.0, 120.0) == 192.0);
+    const auto bits = (std::int32_t) tb::timeMultiplier();
+    float speed = 0.0f;
+    std::memcpy (&speed, &bits, sizeof speed);
+    CHECK (speed == 1.0f);
+    CHECK (tb::saturate (0.0f) == 0.0f && tb::saturate (4.0f) < 1.0f && tb::saturate (-4.0f) > -1.0f);
+    float l = 0.0f, r = 0.0f;
+    tb::computeLRVol (l, r, 0.0f, 1.0f);
+    CHECK (std::abs (l - r) < 1.0e-6f && std::abs (l * l + r * r - 1.0f) < 1.0e-6f);
+}
+
 int main()
 {
     testPianoNotes();
+    testTransistorBass();
 
     // Voice pitch: middle C is 0 cents, 100 per semitone. The key counts from MIDI note 0.
     CHECK (voiceKeyCents (60) == 6000.0f);

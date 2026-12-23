@@ -14,6 +14,7 @@
 
 #include "../HostedPlugin.h"
 #include "../PluginPianoNotes.h"
+#include "../TransistorBass.h"
 
 #include <algorithm>
 #include <array>
@@ -39,6 +40,7 @@ constexpr int kPPQ = 96;
 constexpr int kFromMidiMax = 1 << 30;
 constexpr int kFromMidiMaxOld = 1 << 16; // see detectParamScale
 constexpr int kMaxVoices = 256;
+constexpr int kPluginLoaded = 40; // FPD_PluginLoaded, missing from the crate's header
 constexpr int kWaveTables = 6;
 
 template <typename T> intptr_t bitsOf (T v)
@@ -542,6 +544,23 @@ public:
     }
     int heldCount() const { return holds.load(); }
 
+    // Audio thread: gives a hold up to maxMs to end. Returns the time left, 0 if it's still held.
+    double waitUntilFree (double maxMs) const
+    {
+        if (holds.load() == 0) return maxMs;
+        LARGE_INTEGER freq, start, now;
+        QueryPerformanceFrequency (&freq);
+        QueryPerformanceCounter (&start);
+        for (;;)
+        {
+            QueryPerformanceCounter (&now);
+            const double left = maxMs - (double) (now.QuadPart - start.QuadPart) * 1000.0 / (double) freq.QuadPart;
+            if (left <= 0.0) return 0.0;
+            if (holds.load() == 0) return left;
+            SwitchToThread();
+        }
+    }
+
 private:
     std::atomic<int> holds { 0 };
     std::atomic<bool> rendering { false };
@@ -567,7 +586,7 @@ public:
     void _stdcall OnParamChanged (TPluginTag, int index, int value) override;
     void _stdcall OnHint (TPluginTag, char*) override {}
     void _stdcall ComputeLRVol_Old (float& l, float& r, int pan, float vol) override { ComputeLRVol (l, r, pan / 64.0f, vol); }
-    void _stdcall Voice_Release (intptr_t) override {}
+    void _stdcall Voice_Release (intptr_t sender) override;
     void _stdcall Voice_Kill (intptr_t sender, BOOL killHandle) override;
     int _stdcall Voice_ProcessEvent (intptr_t sender, intptr_t eventId, intptr_t, intptr_t) override;
     void _stdcall LockMix() override { gate.lock(); }
@@ -624,6 +643,7 @@ public:
     void _stdcall GetSampleRegion (TSampleHandle, int, PSampleRegion r) override { if (r) std::memset (r, 0, sizeof (*r)); }
     void _stdcall ComputeLRVol (float& l, float& r, float pan, float vol) override
     {
+        if (isTransistorBass) return transistorbass::computeLRVol (l, r, pan, vol);
         pan = std::clamp (pan, -1.0f, 1.0f);
         l = vol * (pan > 0.0f ? 1.0f - pan : 1.0f);
         r = vol * (pan < 0.0f ? 1.0f + pan : 1.0f);
@@ -663,6 +683,7 @@ public:
     std::recursive_mutex sharedLock; // plugin-internal multithreading (LockMix_Shared)
     std::atomic<double> ppq { 0.0 };
     void* currentBuffer = nullptr;
+    bool isTransistorBass = false; // see TransistorBass.h
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -727,6 +748,7 @@ public:
             }))
             return fail (error, "plugin crashed while starting");
         info_.isGenerator = (info_.flags & FPF_Generator) != 0;
+        host.isTransistorBass = transistorbass::matches (info_.longName);
         info_.isDemo = (info_.flags & FPF_DemoVersion) != 0;
         info_.numParams = numParamsOverride;
         detectParamScale();
@@ -754,6 +776,7 @@ public:
 
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetSampleRate, 0, (intptr_t) std::lround (sr)));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetBlockSize, 0, blockSize));
+        if (host.isTransistorBass) return prepareTransistorBass();
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetNumSends, 0, 0));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetIdleTime, 0, 33));
         timeSig = { 16, 4, kPPQ };
@@ -773,6 +796,7 @@ public:
 
     void setTransport (const Transport& t) override
     {
+        if (host.isTransistorBass) return setTransistorBassTransport (t);
         if (std::abs (t.tempo - transport.tempo) > 1e-6) sendTempo (t.tempo);
         if (t.playing != transport.playing) FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetPlaying, 0, t.playing ? 1 : 0));
         if (std::abs (t.ppqPosition - expectedPpq) > 0.01)
@@ -787,12 +811,16 @@ public:
     void noteOn (int note, float velocity, int channel) override
     {
         if (! info_.isGenerator) return;
+        if (host.isTransistorBass) noteOff (note, channel); // struck again: the old one ends first
         auto* v = allocVoice();
         if (v == nullptr) return;
         v->note = note; v->channel = channel;
         auto& p = v->params;
         v->velocity = std::clamp (velocity, 0.0f, 1.0f);
-        const float key = voiceKeyCents (note), pitch = voicePitchCents (note) + bendCents;
+        lastVelocity = v->velocity;
+        const bool tb = host.isTransistorBass;
+        const float key = tb ? transistorbass::pitchCents (note) : voiceKeyCents (note);
+        const float pitch = tb ? key : voicePitchCents (note) + bendCents;
         if (oldVoiceParams())
         {
             v->paramsOld.InitLevels = { 0, v->velocity, (int) key, 0.0f, 0.0f };
@@ -835,6 +863,11 @@ public:
 
     void pitchBend (float cents) override
     {
+        if (host.isTransistorBass)
+        {
+            FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_MIDI_Pitch, (int) cents, 0));
+            return;
+        }
         // By difference: the plugin may have changed the voice's pitch itself.
         const float change = cents - bendCents;
         const int changeOld = (int) std::lround (cents) - (int) std::lround (bendCents);
@@ -855,6 +888,11 @@ public:
     {
         const auto bits = [] (float f) { int i; std::memcpy (&i, &f, sizeof i); return i; };
         const Voice* v = tag >= 1 && tag <= (intptr_t) voices.size() ? &voices[(size_t) (tag - 1)] : nullptr;
+        if (host.isTransistorBass) // one voice at a time: it sounds with the velocity of the last note
+        {
+            if (eventId == FPV_GetVelocity) return bits (lastVelocity);
+            if (eventId == FPV_GetLength || eventId == FPV_GetColor) return 0;
+        }
         switch (eventId)
         {
             case FPV_GetLength:      return -1; // unknown: a DAW doesn't announce note lengths
@@ -868,7 +906,7 @@ public:
 
     void midiIn (int status, int data1, int data2) override
     {
-        if (! wantMidiIn) return;
+        if (! wantMidiIn || host.isTransistorBass) return; // MIDIIn upsets Transistor Bass's own sequencer
         int msg = (status & 0xff) | ((data1 & 0x7f) << 8) | ((data2 & 0x7f) << 16); // TMIDIOutMsg, port 0
         FC_GUARD ("MIDIIn", plug->MIDIIn (msg));
     }
@@ -897,9 +935,35 @@ public:
         }
     }
 
+    // Audio thread. Editing an envelope or opening a menu makes some plugins ask for a pause of a few microseconds:
+    // waiting for it to end avoids a gap in the sound. At most 2 ms per block, and never more than half of the
+    // block's length. A longer pause (a preset being loaded) is only waited for once.
+    bool waitUntilReady (int numSamples) override
+    {
+        if (crashed.load()) return true;
+        pauseWaitLeft = longPause ? 0.0 : std::min (2.0, 500.0 * numSamples / sampleRate);
+        if (waitForPause()) return true;
+        advanceSong (numSamples); // the song goes on while the plugin is busy
+        return false;
+    }
+
+    bool waitForPause()
+    {
+        if (pauseWaitLeft > 0.0) pauseWaitLeft = host.gate.waitUntilFree (pauseWaitLeft);
+        longPause = host.gate.heldCount() > 0;
+        return ! longPause;
+    }
+
+    bool beginRender()
+    {
+        while (waitForPause())
+            if (host.gate.beginRender()) return true; // else a pause began just now
+        return false;
+    }
+
     void process (const float* const* in, float* const* out, int numCh, int n) override
     {
-        if (crashed.load() || ! host.gate.beginRender())
+        if (crashed.load() || ! beginRender())
         {
             advanceSong (n); // the song goes on while the plugin is busy
             for (int c = 0; c < numCh; ++c) std::fill (out[c], out[c] + n, 0.0f);
@@ -941,6 +1005,9 @@ public:
                 }
                 FC_GUARD ("Eff_Render", plug->Eff_Render (wav, wav, len));
             }
+
+            if (host.isTransistorBass)
+                for (int i = 0; i < 2 * len; ++i) buf[i] = transistorbass::saturate (buf[i]);
 
             for (int i = 0; i < len; ++i)
             {
@@ -1116,6 +1183,10 @@ public:
         v.released = true;
         pendingKillHandle[(size_t) tag - 1] = killHandle;
     }
+    void onVoiceRelease (intptr_t tag)
+    {
+        if (host.isTransistorBass && tag >= 1 && tag <= kMaxVoices) voices[(size_t) tag - 1].released = true;
+    }
     void queueDelayedMessage (intptr_t msg)
     {
         std::lock_guard<std::mutex> l (msgLock);
@@ -1133,6 +1204,50 @@ private:
         FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_Tempo, (int) bitsOf (tempo), (int) std::lround (samplesPerTick)));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetSamplesPerTick, 0, bitsOf (samplesPerTick)));
         transport.tempo = bpm;
+    }
+
+    // --- Transistor Bass (see TransistorBass.h): what Fruit2Live tells it about the song, in the same order.
+    void prepareTransistorBass()
+    {
+        sendTransistorBassTempo (transport.tempo);
+        tempoSynced = false; // sent again with the song's tempo when the audio starts
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ProcessMode, 0, offline ? (PM_HQ_NonRealtime | PM_IsRendering) : PM_Normal));
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1));
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_Flush, 0, 0));
+        FC_GUARD ("Dispatcher", plug->Dispatcher (kPluginLoaded, 0, 0));
+    }
+
+    void sendTransistorBassTempo (double bpm)
+    {
+        const float tempo = (float) bpm;
+        const float samplesPerTick = (float) (sampleRate * 60.0 / (bpm * kPPQ));
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetSamplesPerTick, 0, bitsOf (samplesPerTick)));
+        FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_Tempo, (int) bitsOf (tempo), (int) (samplesPerTick + 0.5f)));
+        transport.tempo = bpm;
+    }
+
+    void setTransistorBassTransport (const Transport& t)
+    {
+        if (! tempoSynced || std::abs (t.tempo - transport.tempo) > 0.01) sendTransistorBassTempo (t.tempo);
+        tempoSynced = true;
+        const double tempoSent = transport.tempo;
+        const auto positionChanged = [this] {
+            ++songJumps;
+            FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SongPosChanged, 0, 0));
+        };
+        if (t.playing != transport.playing)
+        {
+            FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetPlaying, 0, t.playing ? 1 : 0));
+            if (t.playing) // its sequencer starts with the song
+            {
+                sendTransistorBassTempo (tempoSent);
+                positionChanged();
+            }
+        }
+        if (t.playing && std::abs (t.ppqPosition - expectedPpq) > 1.0) positionChanged();
+        transport = t;
+        transport.tempo = tempoSent;
+        host.ppq = t.ppqPosition;
     }
 
     // Ends a voice at once. Release comes first, as in FL: Kepler keeps sounding forever when a held voice is
@@ -1259,6 +1374,10 @@ private:
     int fromMidiMax = kFromMidiMax; // full scale of REC_FromMIDI for this plugin
     int numParamsOverride = -1;
     float bendCents = 0.0f;
+    float lastVelocity = 0.5f;  // Transistor Bass
+    bool tempoSynced = false;   // Transistor Bass
+    double pauseWaitLeft = 0.0; // ms the current block may still wait for a pause to end
+    bool longPause = false;     // the last wait ran out
     Transport transport;
     double expectedPpq = 0.0;
     TTimeSigInfo timeSig {};
@@ -1287,6 +1406,7 @@ intptr_t _stdcall Host::Dispatcher (TPluginTag, intptr_t id, intptr_t index, int
 }
 
 void _stdcall Host::OnParamChanged (TPluginTag, int index, int) { owner.onParamChanged (index); }
+void _stdcall Host::Voice_Release (intptr_t sender) { owner.onVoiceRelease (sender); }
 void _stdcall Host::Voice_Kill (intptr_t sender, BOOL killHandle) { owner.onVoiceKill (sender, killHandle != FALSE); }
 void _stdcall Host::GetOutBuffer (TPluginTag, intptr_t, PIOBuffer b)
 {
@@ -1346,11 +1466,17 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
             if (value == 0) return 0;
             auto* t = reinterpret_cast<PFPTime> (value);
             const double beats = host.ppq.load();
+            if (host.isTransistorBass)
+            {
+                t->t = transistorbass::songTime (index, beats, transport.tempo);
+                t->t2 = 0.0;
+                return 0;
+            }
             t->t = index == 0 ? beats : beats * 60000.0 / transport.tempo;
             t->t2 = 0.0;
             return 1;
         }
-        case FHD_GetTimeMul:        return 0;
+        case FHD_GetTimeMul:        return host.isTransistorBass ? transistorbass::timeMultiplier() : 0;
         case FHD_GetPathManager:
             pathmgr::basePath = (flDir / "").string();
             pathmgr::logFn = callbacks.log;

@@ -583,6 +583,14 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         return;
     }
 
+    if (! hosted->waitUntilReady (n)) // the plugin itself asked for a pause, and it's a long one
+    {
+        missedMidi.keep (midi, n);
+        if constexpr (isInstrument()) buffer.clear();
+        midi.clear();
+        return;
+    }
+
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
@@ -674,7 +682,9 @@ void FruitcaseProcessor::setStateInformation (const void* data, int size)
         return keepUnloaded ("FL plugin '" + id + "' not found. Is FL Studio installed?");
 
     // Slot map: only one from this slot layout. Older saves (256 slots, slot i = FL parameter i) start empty.
-    pendingMap = s->paramMap.size() == (size_t) kNumSlots ? s->paramMap : std::vector<std::int32_t> {};
+    // Up to 0.1.2 there were 64; they mean the same, and the rest start empty.
+    const auto savedSlots = s->paramMap.size();
+    pendingMap = savedSlots == 64 || savedSlots == (size_t) kNumSlots ? s->paramMap : std::vector<std::int32_t> {};
     if (! loadPlugin (*entry, &s->data))
         return keepUnloaded (lastError + ".");
     {

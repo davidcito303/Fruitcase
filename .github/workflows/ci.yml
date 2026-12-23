@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, version-integrada]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -74,6 +74,14 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Upload the plugins
+        if: github.ref == 'refs/heads/version-integrada'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fruitcase-0.1.3-VST3
+          retention-days: 30
+          path: build/src/plugin/*_artefacts/Release/VST3/
 
       - name: Upload logs on failure
         if: failure()

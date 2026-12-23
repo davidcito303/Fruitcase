@@ -12,11 +12,12 @@
 namespace fruitcase
 {
 
-// Automation slots offered to the DAW. At most 64, so Ableton shows them in its device panel without
-// "Configure" (its default auto-populate threshold); its undo only works properly for parameters shown there.
+// Automation slots offered to the DAW. More than 64, so Ableton doesn't fill its device panel with empty slots:
+// the panel starts empty and only the knobs the user moves show up (with "Configure" they stay in the panel).
+// Up to 0.1.2 there were 64, all shown at once. Ableton's undo only works properly for parameters shown in the panel.
 // Slots start empty, at SlotParameter::kUntouched; the first time an FL knob is moved it takes the next free
 // slot (slotParam).
-constexpr int kNumSlots = 64;
+constexpr int kNumSlots = 128;
 constexpr int kMaxFlParams = 8192; // FL parameters tracked for "moved in the FL editor"
 
 class FruitcaseProcessor final : public juce::AudioProcessor,

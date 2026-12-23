@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-23
+davidcito303's version of Fruitcase 0.1.2, with improvements from their own plugin, Fruit2Live.
+### Added
+- The piano in an FL plugin's own window plays.
+- Only the automation you use: 128 slots instead of 64, so Ableton no longer lists the empty ones.
+
+### Changed
+- Transistor Bass sounds and follows the song as in Fruit2Live. No other plugin changes.
+- No update button, as the official installer would replace this version.
+
+### Fixed
+- Short pauses an FL plugin asks for while you edit it no longer cut the sound: the audio waits for up to 2 ms.
+- Notes that arrive during a longer pause are played afterwards instead of getting lost.
+
 ## [0.1.2] - 2026-12-23
 ### Fixed
 - Notes played at the moment the DAW saved the project or a preset was loading could get lost or hang. They are now

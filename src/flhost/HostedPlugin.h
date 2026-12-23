@@ -78,6 +78,9 @@ public:
     virtual void loadFile (const std::string&) {}
     virtual int songJumpsSent() const { return 0; } // diagnostics: how often the plugin was told the song position jumped
     virtual void allNotesOff() = 0;
+    // Call at the start of each block, before anything else on the audio thread. A plugin being edited may ask for a
+    // short pause: waits for it, at most 2 ms. False if it's still paused: skip the block and keep its MIDI.
+    virtual bool waitUntilReady (int /*numSamples*/) { return true; }
     // Generators: fills out (adds nothing; output is replaced). Effects: in -> out (may alias).
     virtual void process (const float* const* in, float* const* out, int numChannels, int numSamples) = 0;
 

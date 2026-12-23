@@ -49,8 +49,8 @@ inside any DAW, as standard plugins. It comes in two products built from one cod
 
 ## Parameters
 
-* A fixed bank of 64 slots (hosts dislike parameter counts that change, and Ableton shows the parameters of
-  plugins with at most 64 automatically).
+* A fixed bank of 128 slots (hosts dislike parameter counts that change). With at most 64, Ableton lists them
+  all, empty ones included; with more, its panel starts empty and only the knobs in use show up.
 * Slots start empty. Moving a knob in the FL editor assigns it to the next free slot, which is then **named
   after the FL parameter**, and the host is told the parameter info changed.
 * Every slot starts at a marker value (`0.1234567687`) that means "the FL knob's value before its first move".

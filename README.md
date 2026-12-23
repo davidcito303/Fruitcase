@@ -4,6 +4,10 @@
 [![Release](https://img.shields.io/github/v/release/MauriceVanMental/Fruitcase?include_prereleases)](https://github.com/MauriceVanMental/Fruitcase/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
+> **davidcito303's version (0.1.3).** A modified version of
+> [Fruitcase 0.1.2](https://github.com/MauriceVanMental/Fruitcase) by MauriceVanMental, changed on 2026-12-23.
+> See [what's new](#whats-new-in-this-version) and [who made what](#credits).
+
 Use the FL Studio plugins installed on your computer (Sytrus, Harmor, FLEX, the Fruity effects, …) in any
 DAW, as VST3 or CLAP plugins.
 
@@ -15,40 +19,41 @@ DAW, as VST3 or CLAP plugins.
 Fruitcase uses your own FL Studio installation. It ships no Image-Line files and never
 patches or fakes a plugin's licence checks.
 
+## What's new in this version
+* **Transistor Bass** sounds and follows the song as in Fruit2Live, davidcito303's own plugin.
+* **The piano in the plugin's window plays**, in Sytrus and any other FL plugin that has one.
+* **Only the automation you use**: Ableton no longer lists 64 empty slots. A knob appears, with its name, once you move it.
+* **Edit while it plays**: when a plugin asks for a very short pause, the audio waits for it, for up to 2 ms.
+* **Your own presets**: **Save** keeps them in FL's preset folder for that plugin (already in Fruitcase 0.1.2).
+
+It has the same name and plugin IDs as Fruitcase, so it takes its place, and projects made with Fruitcase open with it.
+
 ## Requirements
 * Windows 10 or 11, 64-bit
 * FL Studio, installed on the same computer. Tested with FL Studio 2026; older versions (20 and up) may work
 * A DAW that loads VST3 or CLAP plugins
 
 ## Install
-1. Download `Fruitcase-Setup-<version>.exe` from [Releases](https://github.com/MauriceVanMental/Fruitcase/releases).
-2. Close your DAW.
-3. Run the installer. It isn't code-signed, so SmartScreen may warn you: click **More info**, then **Run anyway**.
-4. Open your DAW, rescan plugins, and add **Fruitcase Instrument** or **Fruitcase Effect** to a track.
+[Build it](#building), then close your DAW and run `tools\install.cmd` as administrator. It copies **Fruitcase Instrument**
+and **Fruitcase Effect** to `C:\Program Files\Common Files\VST3` and `...\CLAP`, over the official ones if they're there.
 
-The plugins go to `C:\Program Files\Common Files\VST3` and `...\CLAP`. To remove them, uninstall
-Fruitcase from Windows Settings → Apps.
-
-## Updates
-From v0.1.1 on, Fruitcase tells you when there's a new version: an **Update** button appears in its window. It downloads
-the installer and checks that the file is intact; then save your project and start the installer from the same button.
-Versions before v0.1.1 have to be updated by hand from [Releases](https://github.com/MauriceVanMental/Fruitcase/releases).
-
-To look for updates, Fruitcase asks GitHub for its list of releases when you open its window, at most once a day.
-It sends nothing about you or your projects, but GitHub sees your IP address, as with any website. You can switch this
-off in the **...** menu.
+The installer in [Fruitcase's releases](https://github.com/MauriceVanMental/Fruitcase/releases) is the official version. It
+doesn't have these improvements, and running it puts the official version back. That's also why this version doesn't look
+for updates.
 
 ## Usage
 * Pick an FL plugin from the list at the top. Its own editor opens below.
 * Browse FL's presets with the preset menu or the arrows. **Save** writes a preset to FL's user preset
   folder, so FL Studio sees it too.
-* Move a knob in the FL plugin's window and it appears as an automatable parameter in your DAW (up to 64 per
-  plugin, in the order you first touch them).
+* Move a knob in the FL plugin's window and it appears as an automatable parameter in your DAW (up to 128 per
+  plugin, in the order you first touch them). In Ableton, turn on **Configure** to keep it in the device panel.
 * Everything is saved with your DAW project. If the FL plugin is missing when a project opens, Fruitcase
   shows a message and keeps the settings unchanged.
 
 ## Status (2026-12-23)
-Beta: the current version is v0.1.2. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
+Beta. This version's improvements pass the automatic tests, but haven't been tried with FL's own plugins in a DAW yet.
+
+Fruitcase v0.1.2 was tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
 knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 of FL Studio 2026's 141 plugins load.
 
 v0.1.0 played FL instruments five octaves too high, so please update. If you moved your notes down to make up for it,
@@ -80,7 +85,11 @@ tools\build.cmd
 * [Roadmap](docs/ROADMAP.md)
 * [Changelog](CHANGELOG.md)
 
+## Credits
+* Fruitcase: © MauriceVanMental and its contributors.
+* The improvements in this version, and Fruit2Live, which they come from: © 2026 davidcito303.
+
 ## License
-[AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE), for all of it.
 
 Fruitcase is not affiliated with or endorsed by Image-Line. FL Studio is a trademark of Image-Line.
