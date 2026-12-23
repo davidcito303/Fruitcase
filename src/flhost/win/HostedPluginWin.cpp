@@ -896,7 +896,7 @@ public:
         switch (eventId)
         {
             case FPV_GetLength:      return -1; // unknown: a DAW doesn't announce note lengths
-            case FPV_GetColor:       return v ? v->channel : 0;
+            case FPV_GetColor:       return v ? v->channel & 15 : 0;
             case FPV_GetVelocity:    return bits (v ? v->velocity : 0.0f);
             case FPV_GetRelVelocity: return bits (0.5f);
             case FPV_GetRelTime:     return bits (1.0f);
@@ -924,10 +924,11 @@ public:
         expectedPpq = host.ppq;
     }
 
-    // Audio thread. Uses the last channel, so releasing a key rarely ends the same note played by the DAW.
+    // Audio thread. Uses a channel of its own, so releasing a key never ends the same note played by the DAW.
+    // The plugin sees it as colour 0, as in Fruit2Live (FPV_GetColor).
     void playPianoNotes()
     {
-        constexpr int channel = 15;
+        constexpr int channel = 16;
         for (PianoNote p; pianoNotes.pop (p);)
         {
             noteOff (p.note, channel); // also when it's struck again without a release
