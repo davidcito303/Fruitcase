@@ -20,11 +20,15 @@ Fruitcase uses your own FL Studio installation. It ships no Image-Line files and
 patches or fakes a plugin's licence checks.
 
 ## What's new in this version
-* **Transistor Bass** sounds and follows the song as in Fruit2Live.
+* **Transistor Bass** sounds and follows the song as in Fruit2Live. It gets its own pitch, tempo, song time and panning,
+  and a soft saturation that rounds off the resonance's peaks instead of letting them clip. No other plugin is changed by this.
 * **The piano in the plugin's window plays**, in Harmor, Transistor Bass and any other FL plugin that has one.
-* **Only the automation you use**: Ableton no longer lists 64 empty slots. A knob appears, with its name, once you move it.
-* **Edit while it plays**: when a plugin asks for a very short pause, the audio waits for it, for up to 2 ms.
+* **Only the automation you use**: 128 automation slots instead of 64, so Ableton doesn't list the empty ones. A knob
+  appears, with its name, once you move it.
+* **Edit while it plays**: the audio waits up to 2 ms for the short pauses a plugin asks for while it is edited, so the
+  sound isn't cut. In longer ones, such as loading a preset, the notes are kept and played afterwards.
 * **Your own presets**: **Save** keeps them in FL's preset folder for that plugin (already in Fruitcase 0.1.2).
+* **More FL Studio folders** (not tested in a DAW yet): set `FRUITCASE_FL_PATH` to use an FL Studio in another folder.
 
 It has the same name and plugin IDs as Fruitcase, so it takes its place, and projects made with Fruitcase open with it.
 

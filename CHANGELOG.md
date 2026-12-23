@@ -9,15 +9,20 @@ and versions follow [Semantic Versioning](https://semver.org/).
 Fruitcase 0.1.2 with improvements by David Álvarez, from Fruit2Live.
 ### Added
 - The piano in an FL plugin's own window plays.
-- Only the automation you use: 128 slots instead of 64, so Ableton no longer lists the empty ones.
+- Only the automation you use: 128 automation slots instead of 64, so Ableton doesn't list the empty ones. A knob appears,
+  with its name, once you move it. Projects saved with 64 slots still open.
+- `FRUITCASE_FL_PATH`: the FL Studio folder to use, for one that isn't in the usual place. Plugins are also found when
+  their DLL's name only starts with the folder's name. Not tested in a DAW yet.
 
 ### Changed
-- Transistor Bass sounds and follows the song as in Fruit2Live. No other plugin changes.
+- Transistor Bass gets the pitch, tempo, song time, panning and soft saturation Fruit2Live gives it. Every other plugin is
+  driven as before.
+- Without an `FL64.exe` to read the version from, plugins are told it's FL Studio 21.1. Not tested in a DAW yet.
 - No update button, as the official installer would replace this version.
 
 ### Fixed
-- Short pauses an FL plugin asks for while you edit it no longer cut the sound: the audio waits for up to 2 ms.
-- Notes that arrive during a longer pause are played afterwards instead of getting lost.
+- The audio waits up to 2 ms for the short pauses a plugin asks for while it is edited, so they no longer cut the sound.
+- Notes that arrive during a longer pause, such as a preset loading, are kept and played afterwards.
 
 ## [0.1.2] - 2026-12-23
 ### Fixed
